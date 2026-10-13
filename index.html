@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#f2f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101612" media="(prefers-color-scheme: dark)">
+<style>
+/* Layout: one column checklist, grouped by time of day, with a bottom tab bar. Big tap targets first; everything else one level down. */
+:root {
+  --bg: #f2f4f0;
+  --card: #fbfcfa;
+  --ink: #18231d;
+  --muted: #5b6960;
+  --line: #d5ddd4;
+  --accent: #2e7a57;
+  --accent-soft: #dcebe2;
+  --on-accent: #ffffff;
+  --late: #a6510a;
+  --late-soft: #f6e6d4;
+  --bad: #b3261e;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --num: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101612; --card: #18201b; --ink: #e4ebe5; --muted: #95a39a; --line: #2a352e;
+    --accent: #52b588; --accent-soft: #1d3327; --on-accent: #0b1510; --late: #f0a24a; --late-soft: #33261a; --bad: #ff8a80;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.45 var(--ui); -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+main { max-width: 640px; margin-inline: auto; padding-inline: 16px; padding-block: calc(14px + env(safe-area-inset-top, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; }
+
+/* Header */
+.head { display: flex; flex-direction: column; gap: 10px; }
+.dayrow { display: flex; align-items: center; gap: 8px; }
+.dayrow h1 { font-size: 26px; line-height: 1.15; font-weight: 700; margin: 0; flex: 1; letter-spacing: -.01em; }
+.dayrow h1 small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; flex: none; }
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn:disabled { opacity: .35; cursor: default; }
+.pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; }
+.progress { display: flex; align-items: center; gap: 12px; }
+.bar { flex: 1; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s; }
+.progress span { font: 500 14px var(--num); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 13px; font-size: 14px; white-space: nowrap; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sync { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.sync.err { color: var(--bad); }
+
+/* Checklist */
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+.group h2 span { font-weight: 500; letter-spacing: .02em; text-transform: none; font-variant-numeric: tabular-nums; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.item.done { background: var(--accent-soft); border-color: transparent; }
+.item.late { border-color: var(--late); }
+.tap { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 0; background: transparent; padding: 14px 4px 14px 14px; min-height: 64px; }
+.box { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; transition: background .15s, border-color .15s; }
+.box svg { width: 18px; height: 18px; fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.done .box { background: var(--accent); border-color: var(--accent); }
+.done .box svg { opacity: 1; }
+.skipped .box { border-style: dashed; }
+.txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.name { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.done .name { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.meta .lateword { color: var(--late); font-weight: 600; }
+.more { border: 0; background: transparent; width: 52px; display: grid; place-items: center; color: var(--muted); }
+.more svg { width: 20px; height: 20px; fill: currentColor; }
+.empty { background: var(--card); border: 1px dashed var(--line); border-radius: 14px; padding: 18px; color: var(--muted); font-size: 15px; }
+
+/* Panels and forms */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card h2 { margin: 0; font-size: 18px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 15px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.warn { color: var(--bad); }
+label.f { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; }
+label.f small { font-weight: 400; color: var(--muted); }
+input[type=text], input[type=number], input[type=date], select, textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 16px; width: 100%; min-width: 0; }
+textarea { min-height: 72px; resize: vertical; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.days label { display: inline-flex; }
+.days input { position: absolute; opacity: 0; pointer-events: none; }
+.days span { border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; font-size: 14px; }
+.days input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.days input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two > * { min-width: 0; }
+
+/* Item sheet */
+.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--card); border-radius: 18px 18px 0 0; max-height: 88%; overflow-y: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.sheet .in { max-width: 640px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
+.sheet h2 { margin: 0; font-size: 20px; }
+.dots { display: flex; gap: 4px; flex-wrap: wrap; }
+.dot { width: 20px; height: 20px; border-radius: 5px; background: var(--line); display: grid; place-items: center; font: 600 10px var(--num); color: var(--muted); }
+.dot.d { background: var(--accent); color: var(--on-accent); }
+.dot.s { background: transparent; border: 1px dashed var(--muted); }
+.dot.na { background: transparent; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.stat b { display: block; font: 700 20px var(--num); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+
+/* Report */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--num); font-variant-numeric: tabular-nums; text-align: right; }
+.grid td, .grid th { text-align: center; padding: 6px; }
+.grid td:first-child, .grid th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+.ok { color: var(--accent); font-weight: 700; }
+.no { color: var(--muted); }
+
+/* Items list */
+.ilist { display: flex; flex-direction: column; }
+.irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.irow:first-child { border-top: 0; }
+.irow button.open { border: 0; background: none; text-align: left; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.irow .name { font-size: 16px; }
+.irow.off .name { color: var(--muted); }
+.mini { display: flex; gap: 4px; }
+.mini .iconbtn { width: 36px; height: 36px; }
+
+/* Tab bar */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; }
+nav.tabs .in { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 480px; }
+nav.tabs button { border: 0; background: none; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); border-radius: 10px; }
+nav.tabs button svg { width: 22px; height: 22px; fill: currentColor; }
+nav.tabs button[aria-current="page"] { color: var(--accent); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 30; display: flex; gap: 14px; align-items: center; max-width: calc(100% - 32px); }
+.toast button { border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; padding: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="connectView" hidden>
+    <div class="card">
+      <h2>Connect Daily to your tracker</h2>
+      <p>Open the link from your “Daily: connect your phone” email on this phone. It links this app to your Google Sheet.</p>
+    </div>
+  </section>
+
+  <section id="todayView" hidden>
+    <div class="head">
+      <div class="dayrow">
+        <button class="iconbtn" id="prevDay" aria-label="Previous day"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></button>
+        <h1 id="dayTitle">Today</h1>
+        <button class="pill" id="toToday" hidden>Today</button>
+        <button class="iconbtn" id="nextDay" aria-label="Next day"><svg viewBox="0 0 24 24"><path d="M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"/></svg></button>
+      </div>
+      <div class="progress"><div class="bar"><i id="barFill" style="width:0"></i></div><span id="progText">0 of 0</span></div>
+      <div class="chips" id="chips" role="toolbar" aria-label="Filter"></div>
+      <div class="sync" id="sync" aria-live="polite"></div>
+    </div>
+    <div id="groups" class="group-list" style="display:flex;flex-direction:column;gap:18px"></div>
+  </section>
+
+  <section id="reportView" hidden>
+    <div class="card">
+      <h2>Report</h2>
+      <div class="chips" id="rangeChips" role="toolbar" aria-label="Report range"></div>
+      <div class="two">
+        <label class="f" for="rFrom">From<input type="date" id="rFrom"></label>
+        <label class="f" for="rTo">To<input type="date" id="rTo"></label>
+      </div>
+      <label class="check" for="rToday"><input type="checkbox" id="rToday"> Include today, still in progress</label>
+      <div class="row"><button class="btn primary" id="copyReport">Copy report as text</button></div>
+    </div>
+    <div id="reportOut" style="display:flex;flex-direction:column;gap:16px"></div>
+  </section>
+
+  <section id="itemsView" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Items</h2><button class="btn primary" id="addItem">Add item</button></div>
+      <p>Tap an item to change it. Arrows set the order within its time of day.</p>
+      <div class="ilist" id="ilist"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <div class="in">
+    <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Today</button>
+    <button data-tab="report"><svg viewBox="0 0 24 24"><path d="M5 20V10h3v10zm5.5 0V4h3v16zM16 20v-7h3v7z"/></svg>Report</button>
+    <button data-tab="items"><svg viewBox="0 0 24 24"><path d="M4 6h2v2H4zm4 0h12v2H8zm-4 5h2v2H4zm4 0h12v2H8zm-4 5h2v2H4zm4 0h12v2H8z"/></svg>Items</button>
+  </div>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+/* ===================== Schedules (same rules as the Google Sheet script) ===================== */
+const DAY_NAMES = ["sun","mon","tue","wed","thu","fri","sat"];
+const DAY_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function shift(d, n) { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function weekday(d) { return new Date(d + "T12:00:00Z").getUTCDay(); }
+function daysBetween(a, b) { return Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5); }
+function dayList(s) { return String(s || "").toLowerCase().split(/[\s,]+/).map(x => DAY_NAMES.indexOf(x.slice(0, 3))).filter(x => x >= 0); }
+function dateList(s) { return String(s || "").split(/[\s,]+/).map(x => x.trim()).filter(x => /^\d{1,2}-\d{1,2}$/.test(x)).map(x => x.split("-").map(Number)); }
+function occursOn(it, d) {
+  if (it.start && d < it.start) return false;
+  const s = it.schedule;
+  if (s === "daily") return true;
+  if (s === "days") { const l = dayList(it.days); return l.length ? l.indexOf(weekday(d)) >= 0 : true; }
+  if (s === "monthly") {
+    const dt = new Date(d + "T12:00:00Z"), last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+    return dt.getUTCDate() === Math.min(it.dayOfMonth || 1, last);
+  }
+  if (s === "yearly") { const dt = new Date(d + "T12:00:00Z"); return dateList(it.dates).some(p => p[0] === dt.getUTCMonth() + 1 && p[1] === dt.getUTCDate()); }
+  return false;
+}
+function dueInfo(it, d, log) {
+  const mine = log.filter(r => r.itemId === it.id && r.date <= d);
+  const marked = mine.some(r => r.date === d);
+  if (it.schedule === "daily" || it.schedule === "days") return { due: occursOn(it, d) && !marked, overdueDays: 0, applies: occursOn(it, d) };
+  if (it.schedule === "interval") {
+    const every = Math.max(1, it.every || 7);
+    const last = mine.map(r => r.date).sort().pop();
+    const next = last ? shift(last, every) : (it.start || d);
+    return { due: !marked && d >= next, overdueDays: Math.max(0, daysBetween(next, d)), applies: d >= next || marked, next };
+  }
+  for (let i = 0; i <= 400; i++) {
+    const day = shift(d, -i);
+    if (it.start && day < it.start) break;
+    if (occursOn(it, day)) { const done = mine.some(r => r.date >= day); return { due: !done, overdueDays: done ? 0 : i, applies: true, since: day }; }
+  }
+  return { due: false, overdueDays: 0, applies: false };
+}
+const isRoutine = it => it.schedule === "daily" || it.schedule === "days";
+
+/* ===================== Storage and sync ===================== */
+const K = { conn: "daily.conn", cache: "daily.cache", queue: "daily.queue", ui: "daily.ui" };
+const store = {
+  get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function localDate(dt) { dt = dt || new Date(); return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0"); }
+
+(function readConnectLink() {
+  const q = new URLSearchParams(location.search);
+  const c = q.get("connect");
+  if (!c) return;
+  try {
+    const raw = atob(c.replace(/-/g, "+").replace(/_/g, "/"));
+    const o = JSON.parse(raw);
+    if (o.api && o.key) store.set(K.conn, { api: o.api, key: o.key });
+  } catch (e) {}
+  history.replaceState(null, "", location.pathname);
+})();
+
+const conn = store.get(K.conn, null);
+const S = {
+  data: store.get(K.cache, { items: [], log: [], settings: {} }),
+  queue: store.get(K.queue, []),
+  ui: Object.assign({ tab: "today", filter: "all" }, store.get(K.ui, {})),
+  today: localDate(),
+  day: localDate(),
+  syncing: false, lastError: "", fetched: false
+};
+function saveCache() { store.set(K.cache, S.data); store.set(K.queue, S.queue); }
+function saveUi() { store.set(K.ui, { tab: S.ui.tab, filter: S.ui.filter }); }
+
+function applyOp(data, op) {
+  if (op.action === "mark") {
+    data.log = data.log.filter(r => !(r.date === op.date && r.itemId === op.item));
+    if (op.status !== "undo") data.log.push({ date: op.date, itemId: op.item, status: op.status === "skip" ? "skipped" : "done" });
+  } else if (op.action === "saveItem") {
+    const i = data.items.findIndex(x => x.id === op.item.id);
+    if (i >= 0) data.items[i] = Object.assign({}, data.items[i], op.item); else data.items.push(Object.assign({ start: S.today }, op.item));
+    data.items.sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+}
+function queueOp(op) {
+  applyOp(S.data, op);
+  // Collapse repeated taps on the same item and day into the last one.
+  if (op.action === "mark") S.queue = S.queue.filter(q => !(q.action === "mark" && q.item === op.item && q.date === op.date));
+  if (op.action === "saveItem") S.queue = S.queue.filter(q => !(q.action === "saveItem" && q.item.id === op.item.id));
+  S.queue.push(op);
+  saveCache();
+  render();
+  flush();
+}
+async function api(method, body, params) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    let r;
+    if (method === "GET") r = await fetch(conn.api + "?" + new URLSearchParams(Object.assign({ key: conn.key }, params)), { signal: ctl.signal, cache: "no-store" });
+    else r = await fetch(conn.api, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ key: conn.key }, body)) });
+    const j = await r.json();
+    if (j.ok === false) throw new Error(j.error || "Request failed");
+    return j;
+  } finally { clearTimeout(t); }
+}
+async function flush() {
+  if (!conn || S.syncing) return;
+  S.syncing = true;
+  try {
+    while (S.queue.length) {
+      const op = S.queue[0];
+      await api("POST", op);
+      S.queue.shift();
+      saveCache();
+    }
+    const fresh = await api("GET", null, { action: "state", date: S.today });
+    S.data = { items: fresh.items, log: fresh.log, settings: fresh.settings || {} };
+    S.queue.forEach(op => applyOp(S.data, op));
+    S.fetched = true; S.lastError = "";
+    saveCache();
+  } catch (e) {
+    S.lastError = navigator.onLine === false ? "offline" : "error";
+    setTimeout(() => { S.syncing = false; flush(); }, 30000);
+    S.syncing = false; render(); return;
+  }
+  S.syncing = false;
+  render();
+}
+
+/* ===================== Stats ===================== */
+const logFor = (id) => S.data.log.filter(r => r.itemId === id);
+function statusOn(id, d) { const r = S.data.log.find(x => x.itemId === id && x.date === d); return r ? r.status : ""; }
+function streak(it) {
+  if (!isRoutine(it)) return 0;
+  let d = S.today, n = 0;
+  if (statusOn(it.id, d) !== "done") d = shift(d, -1);
+  for (let i = 0; i < 400; i++, d = shift(d, -1)) {
+    if (it.start && d < it.start) break;
+    if (!occursOn(it, d)) continue;
+    const s = statusOn(it.id, d);
+    if (s === "done") n++; else if (s === "skipped") continue; else break;
+  }
+  return n;
+}
+function rate(it, days) {
+  if (!isRoutine(it)) return null;
+  let done = 0, total = 0;
+  for (let i = 1; i <= days; i++) {
+    const d = shift(S.today, -i);
+    if (it.start && d < it.start) break;
+    if (!occursOn(it, d)) continue;
+    const s = statusOn(it.id, d);
+    if (s === "skipped") continue;
+    total++; if (s === "done") done++;
+  }
+  return total ? Math.round(done / total * 100) : null;
+}
+
+/* ===================== Rendering ===================== */
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+function fmtTime(hm) { if (!hm) return ""; const [h, m] = hm.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+function fmtDay(d, opts) { return new Date(d + "T12:00:00").toLocaleDateString(undefined, opts || { weekday: "long", month: "long", day: "numeric" }); }
+const PERIOD_LABEL = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", anytime: "Anytime" };
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg>';
+const DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+
+function render() {
+  const connected = !!conn;
+  $("connectView").hidden = connected;
+  $("tabs").hidden = !connected;
+  ["today", "report", "items"].forEach(t => { $(t + "View").hidden = !connected || S.ui.tab !== t; });
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === S.ui.tab ? "page" : "false"));
+  if (!connected) return;
+  if (S.ui.tab === "today") renderToday();
+  else if (S.ui.tab === "report") renderReport();
+  else renderItems();
+}
+
+function visibleToday() {
+  const d = S.day;
+  return S.data.items.filter(it => it.active).map(it => ({ it, info: dueInfo(it, d, S.data.log), st: statusOn(it.id, d) }))
+    .filter(x => x.st || x.info.due || (isRoutine(x.it) && x.info.applies));
+}
+function renderToday() {
+  const d = S.day, isToday = d === S.today;
+  $("dayTitle").innerHTML = "";
+  $("dayTitle").append(document.createTextNode(isToday ? "Today" : d === shift(S.today, -1) ? "Yesterday" : fmtDay(d, { weekday: "long" })));
+  $("dayTitle").append(el("small", "", fmtDay(d)));
+  $("toToday").hidden = isToday;
+  $("nextDay").disabled = isToday;
+
+  let rows = visibleToday();
+  const all = rows.slice();
+  const cats = [...new Set(S.data.items.filter(i => i.active && i.category).map(i => i.category))];
+  const chips = $("chips"); chips.textContent = "";
+  [["all", "All"], ["quick", "15 min or less"]].concat(cats.map(c => ["cat:" + c, c])).forEach(([k, label]) => {
+    const b = el("button", "chip", label); b.setAttribute("aria-pressed", String(S.ui.filter === k));
+    b.onclick = () => { S.ui.filter = S.ui.filter === k ? "all" : k; saveUi(); renderToday(); };
+    chips.append(b);
+  });
+  if (S.ui.filter === "quick") rows = rows.filter(x => x.it.minutes && x.it.minutes <= 15);
+  else if (S.ui.filter.startsWith("cat:")) rows = rows.filter(x => x.it.category === S.ui.filter.slice(4));
+
+  const doneN = all.filter(x => x.st === "done").length, countN = all.filter(x => x.st !== "skipped").length;
+  $("barFill").style.width = (countN ? doneN / countN * 100 : 0) + "%";
+  $("progText").textContent = doneN + " of " + countN + " done";
+
+  const sync = $("sync");
+  sync.className = "sync" + (S.lastError === "error" ? " err" : "");
+  sync.textContent = S.queue.length ? (S.lastError === "offline" ? "Offline. Your taps are saved and will sync when you're back online." : S.lastError ? "Couldn't reach your sheet. Retrying…" : "Saving…")
+    : S.lastError === "error" ? "Couldn't reach your sheet. Showing what was saved on this phone." : !S.fetched ? "Updating…" : "";
+
+  const box = $("groups"); box.textContent = "";
+  if (!S.data.items.length) { box.append(el("div", "empty", S.fetched ? "No items yet. Add one from the Items tab." : "Loading your list…")); return; }
+  if (!rows.length) { box.append(el("div", "empty", S.ui.filter === "all" ? "Nothing scheduled for this day." : "Nothing matches this filter.")); return; }
+  ["morning", "afternoon", "evening", "anytime"].forEach(p => {
+    const list = rows.filter(x => x.it.period === p);
+    if (!list.length) return;
+    const g = el("section", "group");
+    const h = el("h2", "", PERIOD_LABEL[p]);
+    const at = S.data.settings && S.data.settings[p];
+    const left = list.filter(x => !x.st).length;
+    h.append(el("span", "", (at && p !== "anytime" ? fmtTime(at) + " · " : "") + (left ? left + " left" : "All done")));
+    g.append(h);
+    list.forEach(x => g.append(itemRow(x)));
+    box.append(g);
+  });
+}
+function itemRow({ it, info, st }) {
+  const row = el("div", "item" + (st === "done" ? " done" : st === "skipped" ? " skipped" : info.overdueDays > 0 ? " late" : ""));
+  const tap = el("button", "tap");
+  tap.setAttribute("aria-pressed", String(st === "done"));
+  tap.setAttribute("aria-label", it.name + (st === "done" ? ", done. Tap to undo." : ", not done. Tap to mark done."));
+  const bx = el("span", "box"); bx.innerHTML = CHECK;
+  const txt = el("span", "txt");
+  txt.append(el("span", "name", it.name));
+  const meta = el("span", "meta");
+  if (st === "skipped") meta.textContent = "Skipped";
+  else if (info.overdueDays > 0 && st !== "done") { const w = el("span", "lateword", "Overdue " + info.overdueDays + (info.overdueDays === 1 ? " day" : " days")); meta.append(w); }
+  else {
+    const bits = [];
+    const sk = streak(it);
+    if (sk >= 2) bits.push(sk + "-day streak");
+    if (it.minutes) bits.push(it.minutes + " min");
+    if (!bits.length && it.notes) bits.push(it.notes.split("\n")[0]);
+    meta.textContent = bits.join(" · ");
+  }
+  if (meta.textContent || meta.childNodes.length) txt.append(meta);
+  tap.append(bx, txt);
+  tap.onclick = () => {
+    const was = st;
+    queueOp({ action: "mark", item: it.id, date: S.day, status: was === "done" ? "undo" : "done" });
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+  };
+  const more = el("button", "more"); more.innerHTML = DOTS; more.setAttribute("aria-label", "More for " + it.name);
+  more.onclick = () => openItemSheet(it);
+  row.append(tap, more);
+  return row;
+}
+
+/* ----- Item sheet: skip, notes, history ----- */
+function openSheet(build) {
+  const inner = $("sheetIn"); inner.textContent = "";
+  build(inner);
+  $("scrim").hidden = false; $("sheet").hidden = false;
+  const f = inner.querySelector("button, input, select, textarea"); if (f) f.focus();
+}
+function closeSheet() { $("scrim").hidden = true; $("sheet").hidden = true; }
+$("scrim").onclick = closeSheet;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+function openItemSheet(it) {
+  openSheet(inner => {
+    const st = statusOn(it.id, S.day);
+    const h = el("h2", "", it.name); h.id = "sheetTitle"; inner.append(h);
+    inner.append(el("p", "meta", (S.day === S.today ? "Today" : fmtDay(S.day)) + ": " + (st === "done" ? "done" : st === "skipped" ? "skipped" : "not done yet")));
+    const acts = el("div", "row");
+    const mk = (label, cls, fn) => { const b = el("button", "btn " + cls, label); b.onclick = () => { fn(); closeSheet(); }; acts.append(b); };
+    if (st !== "done") mk("Mark done", "primary", () => queueOp({ action: "mark", item: it.id, date: S.day, status: "done" }));
+    if (st !== "skipped") mk("Skip this time", "", () => queueOp({ action: "mark", item: it.id, date: S.day, status: "skip" }));
+    if (st) mk("Clear", "", () => queueOp({ action: "mark", item: it.id, date: S.day, status: "undo" }));
+    inner.append(acts);
+    if (it.notes) { const n = el("div", "card"); n.append(el("p", "", it.notes)); n.style.whiteSpace = "pre-wrap"; inner.append(n); }
+    if (isRoutine(it)) {
+      const r30 = rate(it, 30);
+      const stats = el("div", "stats");
+      [[streak(it), "day streak"], [r30 === null ? "–" : r30 + "%", "last 30 days"], [logFor(it.id).filter(r => r.status === "done").length, "times done"]].forEach(([v, l]) => {
+        const s = el("div", "stat"); s.append(el("b", "", String(v)), el("span", "", l)); stats.append(s);
+      });
+      inner.append(stats);
+      inner.append(el("p", "meta", "Last 14 days"));
+      const dots = el("div", "dots");
+      for (let i = 13; i >= 0; i--) {
+        const d = shift(S.today, -i), s = statusOn(it.id, d), applies = occursOn(it, d);
+        const dot = el("span", "dot" + (s === "done" ? " d" : s === "skipped" ? " s" : !applies ? " na" : ""), String(Number(d.slice(8))));
+        dot.title = fmtDay(d, { month: "short", day: "numeric" }) + ": " + (s || (applies ? "missed" : "not scheduled"));
+        dots.append(dot);
+      }
+      inner.append(dots);
+    } else {
+      const last = logFor(it.id).filter(r => r.status === "done").map(r => r.date).sort().pop();
+      inner.append(el("p", "meta", last ? "Last done " + fmtDay(last, { month: "long", day: "numeric" }) : "Not done yet"));
+    }
+    const edit = el("button", "btn", "Edit item"); edit.onclick = () => { closeSheet(); openEditor(it); };
+    inner.append(edit);
+  });
+}
+
+/* ----- Report ----- */
+function reportRange() {
+  const r = S.ui.range || { preset: "since" };
+  return r;
+}
+function renderReport() {
+  const rc = $("rangeChips");
+  if (!rc.childNodes.length) {
+    [["7", "Last 7 days"], ["14", "Last 14 days"], ["month", "This month"], ["lastmonth", "Last month"]].forEach(([k, label]) => {
+      const b = el("button", "chip", label); b.dataset.k = k;
+      b.onclick = () => { setPreset(k); renderReport(); };
+      rc.append(b);
+    });
+    $("rFrom").onchange = $("rTo").onchange = () => { rc.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false")); renderReport(); };
+    $("rToday").onchange = renderReport;
+    if (!$("rFrom").value) setPreset("7");
+  }
+  const from = $("rFrom").value, toRaw = $("rTo").value;
+  const out = $("reportOut"); out.textContent = "";
+  if (!from || !toRaw || from > toRaw) { out.append(el("div", "empty", "Pick a start and end date.")); return; }
+  const rep = buildReport(from, toRaw, $("rToday").checked);
+  const c1 = el("div", "card"); c1.append(el("h2", "", rep.title));
+  const tw = el("div", "tablewrap"); const t = el("table");
+  t.innerHTML = "<thead><tr><th>Item</th><th style='text-align:right'>Done</th><th style='text-align:right'>Rate</th></tr></thead>";
+  const tb = el("tbody");
+  rep.rows.forEach(r => { const tr = el("tr"); tr.append(el("td", "", r.name), el("td", "n", r.done + "/" + r.total), el("td", "n", r.total ? Math.round(r.done / r.total * 100) + "%" : "–")); tb.append(tr); });
+  t.append(tb); tw.append(t); c1.append(tw);
+  if (rep.other.length) rep.other.forEach(o => c1.append(el("p", "meta", o)));
+  if (rep.skips) c1.append(el("p", "meta", rep.skips + " skipped " + (rep.skips === 1 ? "entry is" : "entries are") + " left out of the totals."));
+  out.append(c1);
+
+  const c2 = el("div", "card"); c2.append(el("h2", "", "By day"));
+  const tw2 = el("div", "tablewrap"); const g = el("table", "grid");
+  const hr = el("tr"); hr.append(el("th", "", "Day"));
+  rep.items.forEach(it => { const th = el("th", "", shortName(it.name)); th.title = it.name; hr.append(th); });
+  hr.append(el("th", "", "Total"));
+  const thead = el("thead"); thead.append(hr); g.append(thead);
+  const gb = el("tbody");
+  rep.days.forEach(day => {
+    const tr = el("tr"); tr.append(el("td", "", fmtDay(day.date, { weekday: "short", month: "numeric", day: "numeric" })));
+    rep.items.forEach(it => {
+      const s = day.cells[it.id];
+      tr.append(el("td", s === "done" ? "ok" : "no", s === "done" ? "✓" : s === "skipped" ? "skip" : s === "na" ? "" : "✗"));
+    });
+    tr.append(el("td", "n", day.done + "/" + day.total));
+    gb.append(tr);
+  });
+  g.append(gb); tw2.append(g); c2.append(tw2);
+  out.append(c2);
+}
+function shortName(n) { return n.length > 12 ? n.slice(0, 11) + "…" : n; }
+function setPreset(k) {
+  const t = S.today, y = shift(t, -1);
+  let from, to = y;
+  if (k === "7") from = shift(y, -6);
+  else if (k === "14") from = shift(y, -13);
+  else if (k === "month") { from = t.slice(0, 8) + "01"; to = y < from ? from : y; }
+  else if (k === "lastmonth") { const first = t.slice(0, 8) + "01"; to = shift(first, -1); from = to.slice(0, 8) + "01"; }
+  $("rFrom").value = from; $("rTo").value = to;
+  $("rangeChips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.k === k)));
+}
+function buildReport(from, to, withToday) {
+  let end = to;
+  if (withToday && end < S.today) end = S.today;
+  if (!withToday && end >= S.today) end = shift(S.today, -1);
+  const items = S.data.items.filter(it => isRoutine(it) && (it.active || S.data.log.some(r => r.itemId === it.id && r.date >= from && r.date <= end)));
+  const starts = items.map(i => i.start).filter(Boolean).sort();
+  if (starts.length && from < starts[0]) from = starts[0];
+  const dates = []; for (let d = from; d <= end; d = shift(d, 1)) dates.push(d);
+  let skips = 0;
+  const rows = items.map(it => {
+    let done = 0, total = 0;
+    dates.forEach(d => { if (!occursOn(it, d)) return; const s = statusOn(it.id, d); if (s === "skipped") { skips++; return; } total++; if (s === "done") done++; });
+    return { name: it.name, done, total };
+  });
+  const groups = [...new Set(items.map(i => i.group).filter(Boolean))];
+  groups.forEach(gname => {
+    const members = items.filter(i => i.group === gname);
+    if (members.length < 2) return;
+    let done = 0, total = 0;
+    dates.forEach(d => {
+      if (!members.every(m => occursOn(m, d))) return;
+      const ss = members.map(m => statusOn(m.id, d));
+      if (ss.some(s => s === "skipped")) return;
+      total++; if (ss.every(s => s === "done")) done++;
+    });
+    rows.push({ name: gname + (members.length === 2 ? " (both)" : " (all " + members.length + ")"), done, total });
+  });
+  const days = dates.map(d => {
+    const cells = {}; let done = 0, total = 0;
+    items.forEach(it => {
+      if (!occursOn(it, d)) { cells[it.id] = "na"; return; }
+      const s = statusOn(it.id, d); cells[it.id] = s || "missed";
+      if (s === "skipped") return; total++; if (s === "done") done++;
+    });
+    return { date: d, cells, done, total };
+  });
+  const other = S.data.items.filter(it => !isRoutine(it) && it.active).map(it => {
+    const n = S.data.log.filter(r => r.itemId === it.id && r.status === "done" && r.date >= from && r.date <= end).length;
+    return it.name + ": done " + n + (n === 1 ? " time" : " times") + " in this range.";
+  });
+  const span = dates.length;
+  const title = fmtDay(from, { month: "numeric", day: "numeric" }) + " to " + fmtDay(end, { month: "numeric", day: "numeric" }) + " · " + span + (span === 1 ? " day" : " days") + (end === S.today ? " (today in progress)" : "");
+  return { title, rows, days, items, other, skips };
+}
+$("copyReport").onclick = async () => {
+  const from = $("rFrom").value, to = $("rTo").value;
+  if (!from || !to) return;
+  const rep = buildReport(from, to, $("rToday").checked);
+  const lines = ["Tracking report: " + rep.title, ""];
+  rep.rows.forEach(r => lines.push(r.name + ": " + r.done + "/" + r.total));
+  lines.push("", "Items completed per day:");
+  rep.days.forEach(d => lines.push(fmtDay(d.date, { weekday: "short", month: "numeric", day: "numeric" }) + ": " + d.done + " of " + d.total));
+  if (rep.other.length) lines.push("", ...rep.other);
+  const text = lines.join("\n");
+  try { await navigator.clipboard.writeText(text); toast("Report copied"); }
+  catch (e) {
+    openSheet(inner => {
+      const h = el("h2", "", "Copy this report"); h.id = "sheetTitle"; inner.append(h);
+      const ta = el("textarea"); ta.value = text; ta.style.minHeight = "260px"; ta.readOnly = true; inner.append(ta);
+      setTimeout(() => { ta.focus(); ta.select(); }, 50);
+    });
+  }
+};
+
+/* ----- Items ----- */
+function scheduleText(it) {
+  if (it.schedule === "daily") return "Every day";
+  if (it.schedule === "days") { const l = dayList(it.days); return l.length === 7 || !l.length ? "Every day" : l.map(i => DAY_LABELS[i]).join(", "); }
+  if (it.schedule === "interval") { const n = it.every || 7; return n % 7 === 0 ? "Every " + (n / 7 === 1 ? "week" : n / 7 + " weeks") + " after last done" : "Every " + n + " days after last done"; }
+  if (it.schedule === "monthly") return "Day " + (it.dayOfMonth || 1) + " of each month";
+  if (it.schedule === "yearly") return "Each year on " + dateList(it.dates).map(p => new Date(2001, p[0] - 1, p[1]).toLocaleDateString(undefined, { month: "short", day: "numeric" })).join(", ");
+  return "";
+}
+function renderItems() {
+  const list = $("ilist"); list.textContent = "";
+  const items = S.data.items.slice().sort((a, b) => (a.active === b.active ? 0 : a.active ? -1 : 1) || ["morning", "afternoon", "evening", "anytime"].indexOf(a.period) - ["morning", "afternoon", "evening", "anytime"].indexOf(b.period) || (a.order - b.order));
+  if (!items.length) { list.append(el("p", "", S.fetched ? "No items yet." : "Loading…")); return; }
+  items.forEach(it => {
+    const row = el("div", "irow" + (it.active ? "" : " off"));
+    const open = el("button", "open");
+    open.append(el("span", "name", it.name), el("span", "meta", PERIOD_LABEL[it.period] + " · " + scheduleText(it) + (it.active ? "" : " · Hidden")));
+    open.onclick = () => openEditor(it);
+    const mini = el("div", "mini");
+    const peers = S.data.items.filter(x => x.period === it.period && x.active === it.active).sort((a, b) => a.order - b.order);
+    const idx = peers.indexOf(it);
+    const mv = (d, label, path) => {
+      const b = el("button", "iconbtn"); b.setAttribute("aria-label", label + ": " + it.name); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
+      const other = peers[idx + d]; b.disabled = !other;
+      b.onclick = () => { const a = it.order, o = other.order === a ? a + d : other.order; queueOp({ action: "saveItem", item: Object.assign({}, it, { order: o }) }); queueOp({ action: "saveItem", item: Object.assign({}, other, { order: a }) }); };
+      return b;
+    };
+    mini.append(mv(-1, "Move up", "M12 7l6 7H6z"), mv(1, "Move down", "M12 17l-6-7h12z"));
+    row.append(open, mini);
+    list.append(row);
+  });
+}
+$("addItem").onclick = () => openEditor(null);
+
+function openEditor(it) {
+  const isNew = !it;
+  const v = Object.assign({ id: "", name: "", period: "morning", schedule: "daily", days: "", every: 7, dayOfMonth: 1, dates: "", minutes: "", category: "", group: "", notes: "", active: true }, it || {});
+  openSheet(inner => {
+    const h = el("h2", "", isNew ? "Add item" : "Edit item"); h.id = "sheetTitle"; inner.append(h);
+    const form = el("form"); form.style.cssText = "display:flex;flex-direction:column;gap:14px";
+    form.innerHTML = `
+      <label class="f" for="fName">Name<input type="text" id="fName" required maxlength="80" autocomplete="off"></label>
+      <div class="two">
+        <label class="f" for="fPeriod">Time of day<select id="fPeriod"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option><option value="anytime">Anytime</option></select></label>
+        <label class="f" for="fMinutes">Minutes<input type="number" id="fMinutes" min="1" max="600" inputmode="numeric"></label>
+      </div>
+      <label class="f" for="fSchedule">Repeats<select id="fSchedule">
+        <option value="daily">Every day</option>
+        <option value="days">Certain days of the week</option>
+        <option value="interval">Every few days or weeks, after I last did it</option>
+        <option value="monthly">A day each month</option>
+        <option value="yearly">Certain dates each year</option>
+      </select></label>
+      <div id="optDays" class="days" role="group" aria-label="Days of the week"></div>
+      <div id="optEvery" class="two">
+        <label class="f" for="fEveryN">Every<input type="number" id="fEveryN" min="1" max="365" inputmode="numeric"></label>
+        <label class="f" for="fEveryU">&nbsp;<select id="fEveryU"><option value="1">days</option><option value="7">weeks</option></select></label>
+      </div>
+      <label class="f" id="optLast" for="fLast">Last done<input type="date" id="fLast"><small>Leave blank if it's due now.</small></label>
+      <label class="f" id="optMonth" for="fDom">Day of the month<input type="number" id="fDom" min="1" max="31" inputmode="numeric"><small>On shorter months, the last day is used.</small></label>
+      <label class="f" id="optYear" for="fDates">Dates<input type="text" id="fDates" placeholder="3-15, 11-1"><small>Month-day, separated by commas.</small></label>
+      <div class="two">
+        <label class="f" for="fCat">Category<input type="text" id="fCat" list="catList" maxlength="30" autocomplete="off"></label>
+        <label class="f" for="fGroup">Report group<input type="text" id="fGroup" maxlength="40" autocomplete="off"></label>
+      </div>
+      <datalist id="catList"></datalist>
+      <label class="f" for="fNotes">Notes<textarea id="fNotes" maxlength="1000"></textarea><small>Shown on the item and in its notification.</small></label>
+      <label class="check" for="fActive"><input type="checkbox" id="fActive"> Show this item</label>
+      <div class="row"><button class="btn primary" type="submit">${isNew ? "Add item" : "Save"}</button><button class="btn" type="button" id="fCancel">Cancel</button></div>`;
+    inner.append(form);
+    const q = id => form.querySelector("#" + id);
+    q("fName").value = v.name; q("fPeriod").value = v.period; q("fMinutes").value = v.minutes || ""; q("fSchedule").value = v.schedule;
+    q("fDom").value = v.dayOfMonth || 1; q("fDates").value = v.dates; q("fCat").value = v.category; q("fGroup").value = v.group; q("fNotes").value = v.notes; q("fActive").checked = v.active !== false;
+    const every = Number(v.every) || 7; q("fEveryU").value = every % 7 === 0 ? "7" : "1"; q("fEveryN").value = every % 7 === 0 ? every / 7 : every;
+    const sel = new Set(dayList(v.days));
+    DAY_LABELS.forEach((lab, i) => {
+      const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = DAY_NAMES[i]; c.id = "fDay" + i; c.checked = sel.has(i);
+      l.htmlFor = c.id; l.append(c, el("span", "", lab)); q("optDays").append(l);
+    });
+    [...new Set(S.data.items.map(i => i.category).filter(Boolean))].forEach(c => { const o = el("option"); o.value = c; q("catList").append(o); });
+    const lastDone = logFor(v.id || "-").filter(r => r.status === "done").map(r => r.date).sort().pop();
+    q("fLast").value = lastDone || ""; q("fLast").max = S.today;
+    const sync = () => { const s = q("fSchedule").value; q("optDays").hidden = s !== "days"; q("optEvery").hidden = s !== "interval"; q("optLast").hidden = s !== "interval"; q("optMonth").hidden = s !== "monthly"; q("optYear").hidden = s !== "yearly"; };
+    q("fSchedule").onchange = sync; sync();
+    q("fCancel").onclick = closeSheet;
+    form.onsubmit = e => {
+      e.preventDefault();
+      const name = q("fName").value.trim(); if (!name) return;
+      const peers = S.data.items.filter(x => x.period === q("fPeriod").value);
+      const item = {
+        id: v.id || Math.random().toString(36).slice(2, 10),
+        name, period: q("fPeriod").value, schedule: q("fSchedule").value,
+        days: [...q("optDays").querySelectorAll("input:checked")].map(c => c.value).join(","),
+        every: Math.max(1, Number(q("fEveryN").value) || 1) * Number(q("fEveryU").value),
+        dayOfMonth: Number(q("fDom").value) || 1, dates: q("fDates").value.trim(),
+        minutes: Number(q("fMinutes").value) || 0, category: q("fCat").value.trim(), group: q("fGroup").value.trim(),
+        notes: q("fNotes").value.trim(), active: q("fActive").checked,
+        order: isNew || (it && it.period !== q("fPeriod").value) ? Math.max(0, ...peers.map(x => x.order || 0)) + 1 : v.order
+      };
+      const last = q("fLast").value;
+      if (isNew) item.start = item.schedule === "interval" && last && last < S.today ? last : S.today;
+      queueOp({ action: "saveItem", item });
+      if (item.schedule === "interval" && last && last <= S.today && last !== lastDone) queueOp({ action: "mark", item: item.id, date: last, status: "done" });
+      closeSheet();
+      toast(isNew ? "Added " + name : "Saved");
+    };
+  });
+}
+
+/* ----- Toast ----- */
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2200); }
+
+/* ===================== Wiring ===================== */
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => { S.ui.tab = b.dataset.tab; saveUi(); render(); window.scrollTo(0, 0); });
+$("prevDay").onclick = () => { S.day = shift(S.day, -1); renderToday(); };
+$("nextDay").onclick = () => { if (S.day < S.today) { S.day = shift(S.day, 1); renderToday(); } };
+$("toToday").onclick = () => { S.day = S.today; renderToday(); };
+function checkDayChange() {
+  const t = localDate();
+  if (t !== S.today) { const wasToday = S.day === S.today; S.today = t; if (wasToday) S.day = t; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { checkDayChange(); render(); flush(); } });
+window.addEventListener("online", flush);
+setInterval(() => { const before = S.today; checkDayChange(); if (before !== S.today) render(); }, 60000);
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+render();
+flush();
+</script>
+</body>
+</html>
