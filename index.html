@@ -175,6 +175,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
 .wbtn.primary { background: var(--water); border-color: var(--water); color: var(--on-water); }
 .wbtn.primary span { color: inherit; opacity: .85; }
 .wbtn:active { transform: scale(.97); }
+.wbtn.wide { grid-column: 1 / -1; min-height: 60px; border-color: var(--water); }
 .wrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .wrow:first-child { border-top: 0; }
 .wrow .t { font: 500 14px var(--num); color: var(--muted); }
@@ -358,7 +359,7 @@ function applyOp(data, op) {
     data.items.sort((a, b) => (a.order || 0) - (b.order || 0));
   } else if (op.action === "water") {
     data.water = (data.water || []).filter(r => r.id !== op.id);
-    data.water.push({ id: op.id, date: op.date, time: op.time, oz: op.oz });
+    data.water.push({ id: op.id, date: op.date, time: op.time, oz: op.oz, kind: op.kind || "" });
   } else if (op.action === "waterRemove") {
     data.water = (data.water || []).filter(r => r.id !== op.id);
   }
@@ -613,6 +614,44 @@ function waterPace() {
   const frac = e > s ? Math.min(1, Math.max(0, (m - s) / (e - s))) : 1;
   return { frac, expected: w.goal * frac };
 }
+/** Water logged since the last "Finished my bottle" tap (looking back at most 24 hours), and the top-up to reach one bottle. */
+function bottleSince() {
+  const w = wset(), cutoff = shift(S.today, -1) + " " + nowHM();
+  const all = (S.data.water || []).map((r, i) => ({ r, i, k: r.date + " " + r.time }))
+    .filter(x => x.k >= cutoff).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i).map(x => x.r);
+  let start = 0;
+  all.forEach((r, i) => { if (r.kind === "finish") start = i + 1; });
+  const sum = all.slice(start).reduce((t, r) => t + (Number(r.oz) || 0), 0);
+  return { sum, bottle: w.bottle };
+}
+const BOTTLE_LEVELS = [{ left: 0, label: "Empty" }, { left: .25, label: "¼ left" }, { left: .5, label: "½ left" }, { left: .75, label: "¾ left" }];
+/** How much to add so this bottle counts as (bottle × amount drunk), given what was already logged since the last one. */
+function topUpFor(left) { const b = bottleSince(); return Math.max(0, Math.round((b.bottle * (1 - left) - b.sum) * 10) / 10); }
+function finishBottle(left) {
+  const drank = bottleSince().bottle * (1 - left), topUp = topUpFor(left);
+  const id = Math.random().toString(36).slice(2, 10);
+  queueOp({ action: "water", id, date: S.today, time: nowHM(), oz: topUp, kind: "finish" });
+  if (navigator.vibrate) try { navigator.vibrate([12, 60, 12]); } catch (e) {}
+  toast((topUp > 0 ? "Added " + fmtOz(topUp) + " oz" : "Nothing to add") + " · that bottle counts as " + fmtOz(drank) + " oz",
+    { label: "Undo", fn: () => queueOp({ action: "waterRemove", id }) });
+}
+function openRefill() {
+  openSheet(inner => {
+    const b = bottleSince();
+    const h = el("h2", "", "Refilled or finished?"); h.id = "sheetTitle"; inner.append(h);
+    inner.append(el("p", "meta", "How much was left in the bottle? You've logged " + fmtOz(b.sum) + " oz since your last bottle; this evens that out and starts counting your next one."));
+    const grid = el("div", "wbtns");
+    BOTTLE_LEVELS.forEach(lv => {
+      const t = topUpFor(lv.left);
+      const btn = el("button", "wbtn" + (lv.left === 0 ? " primary" : ""));
+      btn.append(el("b", "", lv.label), el("span", "", t > 0 ? "adds " + fmtOz(t) + " oz" : "nothing to add"));
+      btn.onclick = () => { closeSheet(); finishBottle(lv.left); };
+      grid.append(btn);
+    });
+    inner.append(grid);
+    const c = el("button", "btn", "Cancel"); c.onclick = closeSheet; inner.append(c);
+  });
+}
 function addWater(oz) {
   oz = Math.round(Number(oz) * 10) / 10;
   if (!(oz > 0) || oz > 128) return;
@@ -624,7 +663,7 @@ function addWater(oz) {
 }
 function removeEntry(r) {
   queueOp({ action: "waterRemove", id: r.id });
-  toast("Removed " + fmtOz(r.oz) + " oz", { label: "Undo", fn: () => queueOp({ action: "water", id: r.id, date: r.date, time: r.time, oz: r.oz }) });
+  toast("Removed " + fmtOz(r.oz) + " oz", { label: "Undo", fn: () => queueOp({ action: "water", id: r.id, date: r.date, time: r.time, oz: r.oz, kind: r.kind || "" }) });
 }
 function syncMsg() {
   return S.queue.length ? (S.lastError === "offline" ? "Offline. Your taps are saved and will sync when you're back online." : S.lastError ? "Couldn't reach your sheet. Retrying…" : "Saving…")
@@ -655,6 +694,11 @@ function renderWater() {
     b.onclick = () => addWater(sz.oz);
     btns.append(b);
   });
+  const bs = bottleSince();
+  const fb = el("button", "wbtn wide");
+  fb.append(el("b", "", "Refilled or finished bottle"), el("span", "", fmtOz(bs.sum) + " of " + fmtOz(w.bottle) + " oz logged since your last bottle"));
+  fb.onclick = openRefill;
+  btns.append(fb);
 
   const list = $("wList"); list.textContent = "";
   const entries = waterOn(d).slice().reverse();
@@ -664,7 +708,7 @@ function renderWater() {
     const x = el("button", "iconbtn"); x.setAttribute("aria-label", "Remove " + fmtOz(r.oz) + " oz at " + fmtTime(r.time));
     x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
     x.onclick = () => removeEntry(r);
-    row.append(el("span", "t", fmtTime(r.time)), el("span", "name", sizeLabel(Number(r.oz))), el("span", "oz", fmtOz(r.oz) + " oz"), x);
+    row.append(el("span", "t", fmtTime(r.time)), el("span", "name", r.kind === "finish" ? "Bottle refill" : sizeLabel(Number(r.oz))), el("span", "oz", fmtOz(r.oz) + " oz"), x);
     list.append(row);
   });
 
