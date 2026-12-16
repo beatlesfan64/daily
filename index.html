@@ -22,6 +22,10 @@
   --late: #a6510a;
   --late-soft: #f6e6d4;
   --bad: #b3261e;
+  --water: #2f7fc1;
+  --water-hi: #74b4e6;
+  --water-soft: #cfe3f3;
+  --on-water: #ffffff;
   --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --num: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
   color-scheme: light;
@@ -30,6 +34,7 @@
   :root {
     --bg: #101612; --card: #18201b; --ink: #e4ebe5; --muted: #95a39a; --line: #2a352e;
     --accent: #52b588; --accent-soft: #1d3327; --on-accent: #0b1510; --late: #f0a24a; --late-soft: #33261a; --bad: #ff8a80;
+    --water: #5aa9e6; --water-hi: #8fc7f0; --water-soft: #1c3346; --on-water: #0b1520;
     color-scheme: dark;
   }
 }
@@ -146,10 +151,44 @@ td.n { font-family: var(--num); font-variant-numeric: tabular-nums; text-align: 
 
 /* Tab bar */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; }
-nav.tabs .in { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 480px; }
+nav.tabs .in { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 520px; }
 nav.tabs button { border: 0; background: none; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); border-radius: 10px; }
 nav.tabs button svg { width: 22px; height: 22px; fill: currentColor; }
 nav.tabs button[aria-current="page"] { color: var(--accent); }
+/* Water */
+.card.wtop { flex-direction: row; align-items: center; gap: 22px; }
+.bwrap { display: flex; flex-direction: column; align-items: center; flex: none; }
+.bcap { width: 38px; height: 12px; border-radius: 5px 5px 2px 2px; background: var(--water); margin-bottom: 3px; }
+.bottle { position: relative; width: 88px; height: 190px; border: 3px solid var(--water); border-radius: 20px 20px 24px 24px; background: var(--bg); overflow: hidden; }
+.wfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(var(--water-hi), var(--water)); transition: height .45s ease; }
+.wpace { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--ink); opacity: .5; transition: bottom .45s; }
+.wnum { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wnum b { font: 700 44px/1 var(--num); font-variant-numeric: tabular-nums; }
+.wnum .of { color: var(--muted); font-size: 15px; }
+.wstatus { font-weight: 700; font-size: 16px; margin-top: 6px; }
+.wstatus.good { color: var(--accent); }
+.wstatus.behind { color: var(--late); }
+.wbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wbtn { border: 1px solid var(--line); background: var(--card); border-radius: 14px; min-height: 72px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: transform .08s; }
+.wbtn b { font-size: 18px; }
+.wbtn span { font-size: 13px; color: var(--muted); }
+.wbtn.primary { background: var(--water); border-color: var(--water); color: var(--on-water); }
+.wbtn.primary span { color: inherit; opacity: .85; }
+.wbtn:active { transform: scale(.97); }
+.wrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.wrow:first-child { border-top: 0; }
+.wrow .t { font: 500 14px var(--num); color: var(--muted); }
+.wrow .oz { font: 600 15px var(--num); }
+.wrow .iconbtn { width: 34px; height: 34px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.wcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wbar { position: relative; width: 100%; max-width: 34px; height: 96px; background: var(--bg); border-radius: 8px; overflow: hidden; }
+.wbar i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--water-soft); border-radius: 8px; }
+.wbar i.hit { background: var(--water); }
+.wbar .gl { position: absolute; left: 0; right: 0; bottom: 80%; border-top: 1.5px dashed var(--muted); }
+.wcol small { font-size: 12px; color: var(--muted); }
+.wcol .v { font: 500 11px var(--num); color: var(--muted); }
+.wcol.today small { color: var(--ink); font-weight: 700; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 30; display: flex; gap: 14px; align-items: center; max-width: calc(100% - 32px); }
 .toast button { border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; padding: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -179,6 +218,26 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
     <div id="groups" class="group-list" style="display:flex;flex-direction:column;gap:18px"></div>
   </section>
 
+  <section id="waterView" hidden>
+    <div class="head">
+      <div class="dayrow"><h1>Water<small id="wDate"></small></h1></div>
+      <div class="sync" id="wSync" aria-live="polite"></div>
+    </div>
+    <div class="card wtop">
+      <div class="bwrap" aria-hidden="true"><div class="bcap"></div><div class="bottle"><div class="wfill" id="wFill"></div><div class="wpace" id="wPace"></div></div></div>
+      <div class="wnum" aria-live="polite"><b id="wTotal">0</b><span class="of" id="wGoal">of 100 oz</span><span class="wstatus" id="wStatus"></span><span class="of" id="wLeft"></span></div>
+    </div>
+    <div class="wbtns" id="wBtns"></div>
+    <div class="row"><button class="btn" id="wOther">Other amount</button></div>
+    <div class="card"><h2>Today</h2><div class="ilist" id="wList"></div></div>
+    <div class="card">
+      <h2>Last 7 days</h2>
+      <div class="week" id="wWeek"></div>
+      <div class="stats" id="wStats"></div>
+      <p>The dashed line on each bar is your goal. Goal, sip size and reminder hours are in the Settings tab of your Google Sheet.</p>
+    </div>
+  </section>
+
   <section id="reportView" hidden>
     <div class="card">
       <h2>Report</h2>
@@ -205,6 +264,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
 <nav class="tabs" id="tabs" hidden>
   <div class="in">
     <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Today</button>
+    <button data-tab="water"><svg viewBox="0 0 24 24"><path d="M12 2.7S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.7 12 2.7z"/></svg>Water</button>
     <button data-tab="report"><svg viewBox="0 0 24 24"><path d="M5 20V10h3v10zm5.5 0V4h3v16zM16 20v-7h3v7z"/></svg>Report</button>
     <button data-tab="items"><svg viewBox="0 0 24 24"><path d="M4 6h2v2H4zm4 0h12v2H8zm-4 5h2v2H4zm4 0h12v2H8zm-4 5h2v2H4zm4 0h12v2H8z"/></svg>Items</button>
   </div>
@@ -277,13 +337,14 @@ function localDate(dt) { dt = dt || new Date(); return dt.getFullYear() + "-" + 
 
 const conn = store.get(K.conn, null);
 const S = {
-  data: store.get(K.cache, { items: [], log: [], settings: {} }),
+  data: Object.assign({ items: [], log: [], settings: {}, water: [] }, store.get(K.cache, {})),
   queue: store.get(K.queue, []),
   ui: Object.assign({ tab: "today", filter: "all" }, store.get(K.ui, {})),
   today: localDate(),
   day: localDate(),
   syncing: false, lastError: "", fetched: false
 };
+(function readTabHash() { if (location.hash === "#water") { S.ui.tab = "water"; history.replaceState(null, "", location.pathname); } })();
 function saveCache() { store.set(K.cache, S.data); store.set(K.queue, S.queue); }
 function saveUi() { store.set(K.ui, { tab: S.ui.tab, filter: S.ui.filter }); }
 
@@ -295,6 +356,11 @@ function applyOp(data, op) {
     const i = data.items.findIndex(x => x.id === op.item.id);
     if (i >= 0) data.items[i] = Object.assign({}, data.items[i], op.item); else data.items.push(Object.assign({ start: S.today }, op.item));
     data.items.sort((a, b) => (a.order || 0) - (b.order || 0));
+  } else if (op.action === "water") {
+    data.water = (data.water || []).filter(r => r.id !== op.id);
+    data.water.push({ id: op.id, date: op.date, time: op.time, oz: op.oz });
+  } else if (op.action === "waterRemove") {
+    data.water = (data.water || []).filter(r => r.id !== op.id);
   }
 }
 function queueOp(op) {
@@ -330,7 +396,7 @@ async function flush() {
       saveCache();
     }
     const fresh = await api("GET", null, { action: "state", date: S.today });
-    S.data = { items: fresh.items, log: fresh.log, settings: fresh.settings || {} };
+    S.data = { items: fresh.items, log: fresh.log, settings: fresh.settings || {}, water: fresh.water || [] };
     S.queue.forEach(op => applyOp(S.data, op));
     S.fetched = true; S.lastError = "";
     saveCache();
@@ -385,10 +451,11 @@ function render() {
   const connected = !!conn;
   $("connectView").hidden = connected;
   $("tabs").hidden = !connected;
-  ["today", "report", "items"].forEach(t => { $(t + "View").hidden = !connected || S.ui.tab !== t; });
+  ["today", "water", "report", "items"].forEach(t => { $(t + "View").hidden = !connected || S.ui.tab !== t; });
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === S.ui.tab ? "page" : "false"));
   if (!connected) return;
   if (S.ui.tab === "today") renderToday();
+  else if (S.ui.tab === "water") renderWater();
   else if (S.ui.tab === "report") renderReport();
   else renderItems();
 }
@@ -522,6 +589,121 @@ function openItemSheet(it) {
     inner.append(edit);
   });
 }
+
+/* ----- Water ----- */
+const WATER_DEFAULTS = { goal: 100, sip: 2, bottle: 32, start: "08:00", end: "21:00" };
+function wset() { return Object.assign({}, WATER_DEFAULTS, (S.data.settings && S.data.settings.water) || {}); }
+function waterOn(d) { return (S.data.water || []).filter(r => r.date === d).sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0); }
+function waterTotal(d) { return waterOn(d).reduce((s, r) => s + (Number(r.oz) || 0), 0); }
+function nowHM() { const n = new Date(); return String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
+function hmMin(hm) { const p = String(hm || "0:0").split(":").map(Number); return p[0] * 60 + (p[1] || 0); }
+function fmtOz(n) { return String(Math.round(n * 10) / 10); }
+function waterSizes() {
+  const w = wset();
+  return [
+    { label: "Sip", note: "about " + fmtOz(w.sip) + " oz", oz: w.sip, primary: true },
+    { label: "¼ bottle", note: fmtOz(w.bottle / 4) + " oz", oz: w.bottle / 4 },
+    { label: "½ bottle", note: fmtOz(w.bottle / 2) + " oz", oz: w.bottle / 2 },
+    { label: "Full bottle", note: fmtOz(w.bottle) + " oz", oz: w.bottle }
+  ];
+}
+function sizeLabel(oz) { const s = waterSizes().find(x => Math.abs(x.oz - oz) < 0.01); return s ? s.label : "Water"; }
+function waterPace() {
+  const w = wset(), m = hmMin(nowHM()), s = hmMin(w.start), e = hmMin(w.end);
+  const frac = e > s ? Math.min(1, Math.max(0, (m - s) / (e - s))) : 1;
+  return { frac, expected: w.goal * frac };
+}
+function addWater(oz) {
+  oz = Math.round(Number(oz) * 10) / 10;
+  if (!(oz > 0) || oz > 128) return;
+  const id = Math.random().toString(36).slice(2, 10);
+  queueOp({ action: "water", id, date: S.today, time: nowHM(), oz });
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+  const total = waterTotal(S.today), goal = wset().goal;
+  toast("Added " + fmtOz(oz) + " oz · " + fmtOz(total) + " of " + goal, { label: "Undo", fn: () => queueOp({ action: "waterRemove", id }) });
+}
+function removeEntry(r) {
+  queueOp({ action: "waterRemove", id: r.id });
+  toast("Removed " + fmtOz(r.oz) + " oz", { label: "Undo", fn: () => queueOp({ action: "water", id: r.id, date: r.date, time: r.time, oz: r.oz }) });
+}
+function syncMsg() {
+  return S.queue.length ? (S.lastError === "offline" ? "Offline. Your taps are saved and will sync when you're back online." : S.lastError ? "Couldn't reach your sheet. Retrying…" : "Saving…")
+    : S.lastError === "error" ? "Couldn't reach your sheet. Showing what was saved on this phone." : !S.fetched ? "Updating…" : "";
+}
+function renderWater() {
+  const w = wset(), d = S.today, total = waterTotal(d), p = waterPace();
+  $("wDate").textContent = fmtDay(d);
+  const sync = $("wSync"); sync.className = "sync" + (S.lastError === "error" ? " err" : ""); sync.textContent = syncMsg();
+
+  $("wFill").style.height = Math.min(100, total / w.goal * 100) + "%";
+  $("wPace").style.bottom = p.frac * 100 + "%";
+  $("wPace").hidden = total >= w.goal || p.frac <= 0;
+  $("wTotal").textContent = fmtOz(total);
+  $("wGoal").textContent = "of " + w.goal + " oz · " + Math.round(total / w.goal * 100) + "%";
+  const behind = p.expected - total, st = $("wStatus");
+  if (total >= w.goal) { st.textContent = "Goal reached. Nice work!"; st.className = "wstatus good"; }
+  else if (p.frac <= 0) { st.textContent = "Day starts at " + fmtTime(w.start); st.className = "wstatus"; }
+  else if (behind > w.sip) { st.textContent = Math.round(behind) + " oz behind pace"; st.className = "wstatus behind"; }
+  else { st.textContent = "On pace"; st.className = "wstatus good"; }
+  $("wLeft").textContent = total >= w.goal ? "" : fmtOz(w.goal - total) + " oz to go";
+
+  const btns = $("wBtns"); btns.textContent = "";
+  waterSizes().forEach(sz => {
+    const b = el("button", "wbtn" + (sz.primary ? " primary" : ""));
+    b.append(el("b", "", sz.label), el("span", "", sz.note));
+    b.setAttribute("aria-label", "Add " + sz.label + ", " + sz.note);
+    b.onclick = () => addWater(sz.oz);
+    btns.append(b);
+  });
+
+  const list = $("wList"); list.textContent = "";
+  const entries = waterOn(d).slice().reverse();
+  if (!entries.length) list.append(el("p", "meta", "Nothing logged yet today."));
+  entries.forEach(r => {
+    const row = el("div", "wrow");
+    const x = el("button", "iconbtn"); x.setAttribute("aria-label", "Remove " + fmtOz(r.oz) + " oz at " + fmtTime(r.time));
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+    x.onclick = () => removeEntry(r);
+    row.append(el("span", "t", fmtTime(r.time)), el("span", "name", sizeLabel(Number(r.oz))), el("span", "oz", fmtOz(r.oz) + " oz"), x);
+    list.append(row);
+  });
+
+  const week = $("wWeek"); week.textContent = "";
+  for (let i = 6; i >= 0; i--) {
+    const day = shift(d, -i), tot = waterTotal(day);
+    const col = el("div", "wcol" + (i === 0 ? " today" : ""));
+    const bar = el("div", "wbar"); bar.title = fmtDay(day, { weekday: "short", month: "short", day: "numeric" }) + ": " + fmtOz(tot) + " oz";
+    const fill = el("i", tot >= w.goal ? "hit" : ""); fill.style.height = Math.min(tot / w.goal, 1.25) / 1.25 * 100 + "%";
+    bar.append(fill, el("span", "gl"));
+    col.append(el("span", "v", tot ? String(Math.round(tot)) : ""), bar, el("small", "", fmtDay(day, { weekday: "narrow" })));
+    week.append(col);
+  }
+
+  let hits = 0, sum = 0, n = 0;
+  const first = (S.data.water || []).map(r => r.date).sort()[0];
+  for (let i = 1; i <= 7; i++) {
+    const day = shift(d, -i);
+    if (!first || day < first) break;
+    const tot = waterTotal(day); n++; sum += tot; if (tot >= w.goal) hits++;
+  }
+  let streakN = 0, sd = total >= w.goal ? d : shift(d, -1);
+  for (let i = 0; i < 400 && waterTotal(sd) >= w.goal; i++, sd = shift(sd, -1)) streakN++;
+  const stats = $("wStats"); stats.textContent = "";
+  [[streakN, "day streak"], [n ? hits + "/" + n : "–", "goal days (7)"], [n ? Math.round(sum / n) : "–", "avg oz a day"]].forEach(([v, l]) => {
+    const s = el("div", "stat"); s.append(el("b", "", String(v)), el("span", "", l)); stats.append(s);
+  });
+}
+$("wOther").onclick = () => {
+  openSheet(inner => {
+    const h = el("h2", "", "Add water"); h.id = "sheetTitle"; inner.append(h);
+    const form = el("form"); form.style.cssText = "display:flex;flex-direction:column;gap:14px";
+    form.innerHTML = '<label class="f" for="wAmt">Ounces<input type="number" id="wAmt" min="0.5" max="128" step="0.5" inputmode="decimal" required></label>' +
+      '<div class="row"><button class="btn primary" type="submit">Add</button><button class="btn" type="button" id="wCancel">Cancel</button></div>';
+    inner.append(form);
+    form.querySelector("#wCancel").onclick = closeSheet;
+    form.onsubmit = e => { e.preventDefault(); const v = Number(form.querySelector("#wAmt").value); if (v > 0) { closeSheet(); addWater(v); } };
+  });
+};
 
 /* ----- Report ----- */
 function reportRange() {
@@ -759,7 +941,11 @@ function openEditor(it) {
 
 /* ----- Toast ----- */
 let toastTimer;
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2200); }
+function toast(msg, action) {
+  const t = $("toast"); t.textContent = ""; t.append(document.createTextNode(msg));
+  if (action) { const b = el("button", "", action.label); b.onclick = () => { t.hidden = true; action.fn(); }; t.append(b); }
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, action ? 4000 : 2200);
+}
 
 /* ===================== Wiring ===================== */
 document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => { S.ui.tab = b.dataset.tab; saveUi(); render(); window.scrollTo(0, 0); });
@@ -772,7 +958,8 @@ function checkDayChange() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { checkDayChange(); render(); flush(); } });
 window.addEventListener("online", flush);
-setInterval(() => { const before = S.today; checkDayChange(); if (before !== S.today) render(); }, 60000);
+setInterval(() => { const before = S.today; checkDayChange(); if (before !== S.today || S.ui.tab === "water") render(); }, 60000);
+window.addEventListener("hashchange", () => { if (location.hash === "#water") { S.ui.tab = "water"; saveUi(); history.replaceState(null, "", location.pathname); render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 render();
